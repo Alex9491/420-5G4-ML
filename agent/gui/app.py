@@ -1,10 +1,12 @@
 import sys
 from pathlib import Path
+from tkinter import messagebox
 
 import customtkinter as ctk
 
 BASE_DIR = Path(__file__).resolve().parent
 BUILD_DIR = BASE_DIR.parent / "build"
+DATA_DIR = BASE_DIR.parent / "data"
 
 if str(BUILD_DIR) not in sys.path:
     sys.path.insert(0, str(BUILD_DIR))
@@ -25,15 +27,6 @@ PAGE_TITLES = {
     "Utilisateurs": "Bibliothèque Utilisateurs",
     "Paramètres": "Bibliothèque Paramètres",
 }
-
-SAMPLE_BOOKS = (
-    ("Titrelivre", "NomAuteur", "ISBNlivre", "Emprunté par USR001"),
-    ("Titrelivre", "NomAuteur", "ISBNlivre", "Emprunté par USR002"),
-    ("Titrelivre", "NomAuteur", "ISBNlivre", "Disponible"),
-    ("Titrelivre", "NomAuteur", "ISBNlivre", "Disponible"),
-    ("Titrelivre", "NomAuteur", "ISBNlivre", "Disponible"),
-    ("Titrelivre", "NomAuteur", "ISBNlivre", "Disponible"),
-)
 
 SAMPLE_USERS = (
     ("Nom Personne", "USR001", "0", "9583759454"),
@@ -81,7 +74,11 @@ def make_cell(parent, text: str, row: int, column: int, header: bool = False) ->
     return cell
 
 
-def build_add_form(parent, title: str, fields: tuple[str, ...]) -> ctk.CTkFrame:
+def build_add_form(
+    parent,
+    title: str,
+    fields: tuple[str, ...],
+) -> tuple[ctk.CTkFrame, dict[str, ctk.CTkEntry], ctk.CTkButton]:
     form = make_card(parent)
     form.grid_columnconfigure(0, weight=1)
 
@@ -92,11 +89,13 @@ def build_add_form(parent, title: str, fields: tuple[str, ...]) -> ctk.CTkFrame:
     )
     title_label.grid(row=0, column=0, sticky="ew", padx=16, pady=(16, 24))
 
+    entries: dict[str, ctk.CTkEntry] = {}
     for index, field in enumerate(fields, start=1):
         label = ctk.CTkLabel(form, text=field, anchor="w")
         label.grid(row=index * 2 - 1, column=0, sticky="ew", padx=16, pady=(0, 6))
         entry = ctk.CTkEntry(form, height=34)
         entry.grid(row=index * 2, column=0, sticky="ew", padx=16, pady=(0, 18))
+        entries[field] = entry
 
     add_button = ctk.CTkButton(
         form,
@@ -108,12 +107,13 @@ def build_add_form(parent, title: str, fields: tuple[str, ...]) -> ctk.CTkFrame:
         text_color=("gray10", "gray90"),
     )
     add_button.grid(row=7, column=0, sticky="ew", padx=40, pady=(8, 24))
-    return form
+    return form, entries, add_button
 
 
 class BooksPage(ctk.CTkFrame):
-    def __init__(self, master):
+    def __init__(self, master, library):
         super().__init__(master, fg_color="transparent")
+        self.library = library
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(2, weight=1)
 
@@ -178,25 +178,61 @@ class BooksPage(ctk.CTkFrame):
         )
         table_title.grid(row=0, column=0, sticky="ew", padx=12, pady=12)
 
-        table = ctk.CTkScrollableFrame(table_card, fg_color="transparent", corner_radius=0)
-        table.grid(row=1, column=0, sticky="nsew", padx=8, pady=(0, 8))
-        table.grid_columnconfigure(0, weight=2)
-        table.grid_columnconfigure(1, weight=2)
-        table.grid_columnconfigure(2, weight=2)
-        table.grid_columnconfigure(3, weight=2)
-        table.grid_columnconfigure(4, weight=1)
+        self.books_table = ctk.CTkScrollableFrame(
+            table_card,
+            fg_color="transparent",
+            corner_radius=0,
+        )
+        self.books_table.grid(row=1, column=0, sticky="nsew", padx=8, pady=(0, 8))
+        self.books_table.grid_columnconfigure(0, weight=2)
+        self.books_table.grid_columnconfigure(1, weight=2)
+        self.books_table.grid_columnconfigure(2, weight=2)
+        self.books_table.grid_columnconfigure(3, weight=2)
+        self.books_table.grid_columnconfigure(4, weight=1)
+
+        form, self.entries, add_button = build_add_form(
+            body,
+            "Ajouter livre",
+            ("Titre", "Auteur", "ISBN"),
+        )
+        form.grid(row=0, column=1, sticky="nsew")
+        add_button.configure(command=self.add_book)
+
+        self.feedback_label = ctk.CTkLabel(form, text="", wraplength=240)
+        self.feedback_label.grid(row=8, column=0, sticky="ew", padx=16, pady=(0, 16))
+
+        self.refresh_books()
+
+    def refresh_books(self) -> None:
+        for child in self.books_table.winfo_children():
+            child.destroy()
 
         for column, text in enumerate(("Titre", "Auteur", "ISBN", "Statut", "Action")):
-            make_cell(table, text, 0, column, header=True)
+            make_cell(self.books_table, text, 0, column, header=True)
 
-        for row, (title, author, isbn, status) in enumerate(SAMPLE_BOOKS, start=1):
-            make_cell(table, title, row, 0)
-            make_cell(table, author, row, 1)
-            make_cell(table, isbn, row, 2)
-            make_cell(table, status, row, 3)
+        books = self.library.get_all_books()
+        if not books:
+            empty_label = ctk.CTkLabel(
+                self.books_table,
+                text="Aucun livre dans la bibliothèque.",
+                text_color=MUTED_TEXT,
+            )
+            empty_label.grid(row=1, column=0, columnspan=5, sticky="ew", padx=8, pady=24)
+            return
+
+        for row, book in enumerate(books, start=1):
+            status = (
+                "Disponible"
+                if book.is_available
+                else f"Emprunté par {book.borrower_id}"
+            )
+            make_cell(self.books_table, book.title, row, 0)
+            make_cell(self.books_table, book.author, row, 1)
+            make_cell(self.books_table, book.isbn, row, 2)
+            make_cell(self.books_table, status, row, 3)
 
             action_cell = ctk.CTkFrame(
-                table,
+                self.books_table,
                 corner_radius=0,
                 border_width=1,
                 border_color=CARD_BORDER,
@@ -222,11 +258,48 @@ class BooksPage(ctk.CTkFrame):
                 fg_color="transparent",
                 border_width=1,
                 text_color=("gray10", "gray90"),
+                command=lambda selected=book: self.delete_book(selected),
             )
             delete_button.pack(pady=(0, 5))
 
-        form = build_add_form(body, "Ajouter livre", ("Titre", "Auteur", "ISBN"))
-        form.grid(row=0, column=1, sticky="nsew")
+    def set_feedback(self, message: str, error: bool = False) -> None:
+        color = ("#b00020", "#ff6b6b") if error else ("#1f7a1f", "#6fcf6f")
+        self.feedback_label.configure(text=message, text_color=color)
+
+    def add_book(self) -> None:
+        title = self.entries["Titre"].get().strip()
+        author = self.entries["Auteur"].get().strip()
+        isbn = self.entries["ISBN"].get().strip()
+
+        if not title or not author or not isbn:
+            self.set_feedback("Tous les champs sont obligatoires.", error=True)
+            return
+
+        if not self.library.add_book(title, author, isbn):
+            self.set_feedback("Un livre avec cet ISBN existe déjà.", error=True)
+            return
+
+        for entry in self.entries.values():
+            entry.delete(0, "end")
+        self.set_feedback("Livre ajouté.")
+        self.refresh_books()
+
+    def delete_book(self, book) -> None:
+        if not book.is_available:
+            self.set_feedback("Impossible de supprimer un livre emprunté.", error=True)
+            return
+
+        if not messagebox.askyesno(
+            "Supprimer un livre",
+            f"Supprimer « {book.title} » ({book.isbn}) ?",
+        ):
+            return
+
+        if self.library.remove_book(book.isbn):
+            self.set_feedback("Livre supprimé.")
+            self.refresh_books()
+        else:
+            self.set_feedback("Livre introuvable.", error=True)
 
 
 class UsersPage(ctk.CTkFrame):
@@ -290,7 +363,7 @@ class UsersPage(ctk.CTkFrame):
             for column, value in enumerate(values):
                 make_cell(table, value, row, column)
 
-        form = build_add_form(body, "Ajouter utilisateur", ("Nom", "ID"))
+        form, _, _ = build_add_form(body, "Ajouter utilisateur", ("Nom", "ID"))
         form.grid(row=0, column=1, sticky="nsew")
 
 
@@ -334,6 +407,7 @@ class BibliothequeApp(ctk.CTk):
         self.minsize(900, 650)
 
         self.bindings = bibliotheque_py
+        self.library = bibliotheque_py.Library(str(DATA_DIR))
         self.nav_buttons: dict[str, ctk.CTkButton] = {}
 
         self.grid_columnconfigure(0, weight=1)
@@ -359,7 +433,7 @@ class BibliothequeApp(ctk.CTk):
         content.grid_rowconfigure(0, weight=1)
 
         self.pages = {
-            "Livres": BooksPage(content),
+            "Livres": BooksPage(content, self.library),
             "Utilisateurs": UsersPage(content),
             "Paramètres": SettingsPage(content),
         }
