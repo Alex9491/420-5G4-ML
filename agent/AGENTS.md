@@ -5,6 +5,7 @@ parts live alongside it, plus a GUI test app here:
 - `../apprentissage/` — Python/sklearn notebooks (Pokemon win-rate regression).
 - `../analyse_image/` — Python/Keras notebooks (Fashion-MNIST CNN).
 - `gui/` (here) — standalone CustomTkinter window for UI testing.
+- `chatsLogs/` (here) — session recaps, one Markdown file per session.
 - `agent/` (here) — C++17 library-management CLI + CMake (main deliverable).
 
 No test suite, linter, formatter, or CI exists. Verify changes by building
@@ -63,8 +64,15 @@ Small standalone CustomTkinter window, separate from the three main parts.
 - Run: `cd gui && .venv/bin/python app.py` (requires X11 / `DISPLAY`).
 - Keep `customtkinter` out of the root `requirements.txt`.
 
+## Session logs (`chatsLogs/`)
+
+Keep one Markdown recap per session in `chatsLogs/` (e.g.
+`2026-11-29_session.md`). Summarize requests, changes, commits, decisions, and
+verification concisely; do not dump raw transcripts or secrets.
+
 ## Conventions
 
-- Commit messages are French and prefixed `[FEAT]`, `[TACHE]`, `[REMISE]`, or
-  `[SAUVEGARDE]`.
+- Commit messages are French and prefixed `[FEAT]`, `[TACHE]`, `[REMISE]`,
+  `[SAUVEGARDE]`, `[DOCS]`, or `[TEST]`.
 - `build/` and the repo-root `.venv/` are gitignored.
+- `chatsLogs/` is intentionally tracked (session summaries).
