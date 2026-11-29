@@ -1,9 +1,10 @@
 # AGENTS.md
 
 This directory (`agent/`) is the C++ part of the Atelier ML repo. The other
-parts live alongside it:
+parts live alongside it, plus a GUI test app here:
 - `../apprentissage/` — Python/sklearn notebooks (Pokemon win-rate regression).
 - `../analyse_image/` — Python/Keras notebooks (Fashion-MNIST CNN).
+- `gui/` (here) — standalone CustomTkinter window for UI testing.
 - `agent/` (here) — C++17 library-management CLI + CMake (main deliverable).
 
 No test suite, linter, formatter, or CI exists. Verify changes by building
@@ -52,6 +53,15 @@ Install dependencies from the repo root (`..`): `pip install -r ../requirements.
 - The repo-root `.venv/` is not portable (built at `/home/alex/...` for Python
   3.12; `/usr/bin/python3` is 3.13 here and `.venv/bin/pip` fails). Do not rely
   on it; create a fresh venv with a compatible interpreter.
+
+## GUI test app (`gui/`)
+
+Small standalone CustomTkinter window, separate from the three main parts.
+- Uses its own venv: `gui/.venv` (gitignored). Do not use the repo-root `.venv`,
+  which is stale/non-portable.
+- Setup: `cd gui && /usr/bin/python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`
+- Run: `cd gui && .venv/bin/python app.py` (requires X11 / `DISPLAY`).
+- Keep `customtkinter` out of the root `requirements.txt`.
 
 ## Conventions
 

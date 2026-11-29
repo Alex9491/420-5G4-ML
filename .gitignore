@@ -1,2 +1,6 @@
 .venv
 /analyse_image/datas
+
+# Test GUI Python
+agent/gui/.venv/
+agent/gui/__pycache__/
