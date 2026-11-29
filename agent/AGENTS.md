@@ -13,7 +13,10 @@ cleanly and running the affected app/notebook.
 
 ## C++ app
 
-CMake globs `*.cpp`; re-run `cmake ..` after adding or removing source files.
+CMake builds `bibliotheque_core` from the explicit core sources
+(`book.cpp`, `user.cpp`, `library.cpp`, `filemanager.cpp`), then links
+`main.cpp` into the CLI and `bindings.cpp` into the Python module. Add new core
+sources to `bibliotheque_core`.
 ```
 mkdir -p build && cd build
 cmake ..
@@ -63,6 +66,18 @@ Small standalone CustomTkinter window, separate from the three main parts.
 - Setup: `cd gui && /usr/bin/python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`
 - Run: `cd gui && .venv/bin/python app.py` (requires X11 / `DISPLAY`).
 - Keep `customtkinter` out of the root `requirements.txt`.
+
+## Python bindings (`bindings.cpp`)
+
+- Module `bibliotheque_py` exposes `Book`, `User`, and a `Library` facade with
+  the 13 `displayMenu` actions.
+- `main.cpp` is never part of the module; the module links `bibliotheque_core`.
+- Build with system Python 3.13 (same minor as the future GUI venv):
+  `cmake -S . -B build -DPython_EXECUTABLE=/usr/bin/python3 && cmake --build build -j`
+- Import from `agent/`:
+  `PYTHONPATH=build /usr/bin/python3 -c "import bibliotheque_py"`.
+- Use a temp copy of `data/` for tests: `save_data()` and `create_backup()`
+  write files.
 
 ## Session logs (`chatsLogs/`)
 
