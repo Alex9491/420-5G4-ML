@@ -1,21 +1,420 @@
+import sys
+from pathlib import Path
+
 import customtkinter as ctk
+
+BASE_DIR = Path(__file__).resolve().parent
+BUILD_DIR = BASE_DIR.parent / "build"
+
+if str(BUILD_DIR) not in sys.path:
+    sys.path.insert(0, str(BUILD_DIR))
+
+try:
+    import bibliotheque_py
+except ImportError as exc:
+    raise SystemExit(
+        "Module bibliotheque_py introuvable. Compilez-le depuis agent/ avec :\n"
+        "  cmake -S . -B build -DPython_EXECUTABLE=/usr/bin/python3\n"
+        "  cmake --build build -j"
+    ) from exc
+
+PAGES = ("Livres", "Utilisateurs", "Paramètres")
+
+PAGE_TITLES = {
+    "Livres": "Bibliothèque Livres",
+    "Utilisateurs": "Bibliothèque Utilisateurs",
+    "Paramètres": "Bibliothèque Paramètres",
+}
+
+SAMPLE_BOOKS = (
+    ("Titrelivre", "NomAuteur", "ISBNlivre", "Emprunté par USR001"),
+    ("Titrelivre", "NomAuteur", "ISBNlivre", "Emprunté par USR002"),
+    ("Titrelivre", "NomAuteur", "ISBNlivre", "Disponible"),
+    ("Titrelivre", "NomAuteur", "ISBNlivre", "Disponible"),
+    ("Titrelivre", "NomAuteur", "ISBNlivre", "Disponible"),
+    ("Titrelivre", "NomAuteur", "ISBNlivre", "Disponible"),
+)
+
+SAMPLE_USERS = (
+    ("Nom Personne", "USR001", "0", "9583759454"),
+    ("Nom Personne", "USR002", "0", "X"),
+    ("Nom Personne", "USR003", "1", "X"),
+    ("Nom Personne", "USR004", "1", "X"),
+    ("Nom Personne", "USR005", "1", "X"),
+    ("Nom Personne", "USR006", "1", "X"),
+)
+
+CARD_BORDER = ("gray70", "gray30")
+CELL_BG = ("gray98", "gray17")
+HEADER_BG = ("gray90", "gray22")
+MUTED_TEXT = ("gray30", "gray75")
+
+
+def make_card(parent) -> ctk.CTkFrame:
+    return ctk.CTkFrame(
+        parent,
+        corner_radius=0,
+        border_width=1,
+        border_color=CARD_BORDER,
+        fg_color=("gray97", "gray14"),
+    )
+
+
+def make_cell(parent, text: str, row: int, column: int, header: bool = False) -> ctk.CTkFrame:
+    cell = ctk.CTkFrame(
+        parent,
+        corner_radius=0,
+        border_width=1,
+        border_color=CARD_BORDER,
+        fg_color=HEADER_BG if header else CELL_BG,
+    )
+    cell.grid(row=row, column=column, sticky="nsew", padx=(0, 1), pady=(0, 1))
+    label = ctk.CTkLabel(
+        cell,
+        text=text,
+        anchor="center" if header else "w",
+        justify="center" if header else "left",
+        wraplength=150,
+        font=ctk.CTkFont(size=12, weight="bold" if header else "normal"),
+    )
+    label.pack(fill="both", expand=True, padx=6, pady=8)
+    return cell
+
+
+def build_add_form(parent, title: str, fields: tuple[str, ...]) -> ctk.CTkFrame:
+    form = make_card(parent)
+    form.grid_columnconfigure(0, weight=1)
+
+    title_label = ctk.CTkLabel(
+        form,
+        text=title,
+        font=ctk.CTkFont(size=16, weight="bold"),
+    )
+    title_label.grid(row=0, column=0, sticky="ew", padx=16, pady=(16, 24))
+
+    for index, field in enumerate(fields, start=1):
+        label = ctk.CTkLabel(form, text=field, anchor="w")
+        label.grid(row=index * 2 - 1, column=0, sticky="ew", padx=16, pady=(0, 6))
+        entry = ctk.CTkEntry(form, height=34)
+        entry.grid(row=index * 2, column=0, sticky="ew", padx=16, pady=(0, 18))
+
+    add_button = ctk.CTkButton(
+        form,
+        text="Ajouter",
+        height=40,
+        corner_radius=20,
+        fg_color="transparent",
+        border_width=1,
+        text_color=("gray10", "gray90"),
+    )
+    add_button.grid(row=7, column=0, sticky="ew", padx=40, pady=(8, 24))
+    return form
+
+
+class BooksPage(ctk.CTkFrame):
+    def __init__(self, master):
+        super().__init__(master, fg_color="transparent")
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(2, weight=1)
+
+        toolbar = ctk.CTkFrame(self, fg_color="transparent")
+        toolbar.grid(row=0, column=0, sticky="ew", pady=(0, 14))
+        toolbar.grid_columnconfigure(0, weight=1)
+
+        search_entry = ctk.CTkEntry(toolbar, placeholder_text="Rechercher", height=40)
+        search_entry.grid(row=0, column=0, sticky="ew", padx=(0, 24))
+
+        filter_button = ctk.CTkButton(
+            toolbar,
+            text="Filtre (titre-auteur)",
+            width=180,
+            height=32,
+            fg_color="transparent",
+            border_width=1,
+            text_color=("gray10", "gray90"),
+        )
+        filter_button.grid(row=0, column=1)
+
+        actions = ctk.CTkFrame(self, fg_color="transparent")
+        actions.grid(row=1, column=0, sticky="w", pady=(0, 16))
+
+        all_books_button = ctk.CTkButton(
+            actions,
+            text="Tous les livres",
+            width=150,
+            height=58,
+            fg_color="transparent",
+            border_width=1,
+            text_color=("gray10", "gray90"),
+        )
+        all_books_button.pack(side="left", padx=(0, 20))
+
+        available_books_button = ctk.CTkButton(
+            actions,
+            text="Livres disponibles",
+            width=150,
+            height=58,
+            fg_color="transparent",
+            border_width=1,
+            text_color=("gray10", "gray90"),
+        )
+        available_books_button.pack(side="left")
+
+        body = ctk.CTkFrame(self, fg_color="transparent")
+        body.grid(row=2, column=0, sticky="nsew")
+        body.grid_columnconfigure(0, weight=1)
+        body.grid_columnconfigure(1, minsize=300)
+        body.grid_rowconfigure(0, weight=1)
+
+        table_card = make_card(body)
+        table_card.grid(row=0, column=0, sticky="nsew", padx=(0, 24))
+        table_card.grid_columnconfigure(0, weight=1)
+        table_card.grid_rowconfigure(1, weight=1)
+
+        table_title = ctk.CTkLabel(
+            table_card,
+            text="Liste des livres",
+            font=ctk.CTkFont(size=16, weight="bold"),
+        )
+        table_title.grid(row=0, column=0, sticky="ew", padx=12, pady=12)
+
+        table = ctk.CTkScrollableFrame(table_card, fg_color="transparent", corner_radius=0)
+        table.grid(row=1, column=0, sticky="nsew", padx=8, pady=(0, 8))
+        table.grid_columnconfigure(0, weight=2)
+        table.grid_columnconfigure(1, weight=2)
+        table.grid_columnconfigure(2, weight=2)
+        table.grid_columnconfigure(3, weight=2)
+        table.grid_columnconfigure(4, weight=1)
+
+        for column, text in enumerate(("Titre", "Auteur", "ISBN", "Statut", "Action")):
+            make_cell(table, text, 0, column, header=True)
+
+        for row, (title, author, isbn, status) in enumerate(SAMPLE_BOOKS, start=1):
+            make_cell(table, title, row, 0)
+            make_cell(table, author, row, 1)
+            make_cell(table, isbn, row, 2)
+            make_cell(table, status, row, 3)
+
+            action_cell = ctk.CTkFrame(
+                table,
+                corner_radius=0,
+                border_width=1,
+                border_color=CARD_BORDER,
+                fg_color=CELL_BG,
+            )
+            action_cell.grid(row=row, column=4, sticky="nsew", padx=(0, 1), pady=(0, 1))
+
+            borrow_button = ctk.CTkButton(
+                action_cell,
+                text="Emprunter",
+                height=24,
+                width=88,
+                font=ctk.CTkFont(size=11),
+            )
+            borrow_button.pack(pady=(5, 2))
+
+            delete_button = ctk.CTkButton(
+                action_cell,
+                text="Supprimer",
+                height=24,
+                width=88,
+                font=ctk.CTkFont(size=11),
+                fg_color="transparent",
+                border_width=1,
+                text_color=("gray10", "gray90"),
+            )
+            delete_button.pack(pady=(0, 5))
+
+        form = build_add_form(body, "Ajouter livre", ("Titre", "Auteur", "ISBN"))
+        form.grid(row=0, column=1, sticky="nsew")
+
+
+class UsersPage(ctk.CTkFrame):
+    def __init__(self, master):
+        super().__init__(master, fg_color="transparent")
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
+
+        header = ctk.CTkFrame(self, fg_color="transparent")
+        header.grid(row=0, column=0, sticky="ew", pady=(0, 18))
+        header.grid_columnconfigure(0, weight=1)
+
+        title = ctk.CTkLabel(
+            header,
+            text="Utilisateur",
+            font=ctk.CTkFont(size=22, weight="bold"),
+            anchor="w",
+        )
+        title.grid(row=0, column=0, sticky="w")
+
+        show_all_button = ctk.CTkButton(
+            header,
+            text="Afficher tous les utilisateurs",
+            width=220,
+            height=38,
+            fg_color="transparent",
+            border_width=1,
+            text_color=("gray10", "gray90"),
+        )
+        show_all_button.grid(row=0, column=1)
+
+        body = ctk.CTkFrame(self, fg_color="transparent")
+        body.grid(row=1, column=0, sticky="nsew")
+        body.grid_columnconfigure(0, weight=1)
+        body.grid_columnconfigure(1, minsize=300)
+        body.grid_rowconfigure(0, weight=1)
+
+        table_card = make_card(body)
+        table_card.grid(row=0, column=0, sticky="nsew", padx=(0, 24))
+        table_card.grid_columnconfigure(0, weight=1)
+        table_card.grid_rowconfigure(1, weight=1)
+
+        table_title = ctk.CTkLabel(
+            table_card,
+            text="Liste des utilisateurs",
+            font=ctk.CTkFont(size=16, weight="bold"),
+        )
+        table_title.grid(row=0, column=0, sticky="ew", padx=12, pady=12)
+
+        table = ctk.CTkScrollableFrame(table_card, fg_color="transparent", corner_radius=0)
+        table.grid(row=1, column=0, sticky="nsew", padx=8, pady=(0, 8))
+        table.grid_columnconfigure(0, weight=2)
+        table.grid_columnconfigure(1, weight=1)
+        table.grid_columnconfigure(2, weight=2)
+        table.grid_columnconfigure(3, weight=2)
+
+        for column, text in enumerate(("Nom", "Id", "Livres empruntés", "ISBNs")):
+            make_cell(table, text, 0, column, header=True)
+
+        for row, values in enumerate(SAMPLE_USERS, start=1):
+            for column, value in enumerate(values):
+                make_cell(table, value, row, column)
+
+        form = build_add_form(body, "Ajouter utilisateur", ("Nom", "ID"))
+        form.grid(row=0, column=1, sticky="nsew")
+
+
+class SettingsPage(ctk.CTkFrame):
+    def __init__(self, master):
+        super().__init__(master, fg_color="transparent")
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
+
+        title = ctk.CTkLabel(
+            self,
+            text="Paramètres",
+            font=ctk.CTkFont(size=24, weight="bold"),
+            anchor="w",
+        )
+        title.grid(row=0, column=0, sticky="w")
+
+        actions = ctk.CTkFrame(self, fg_color="transparent")
+        actions.grid(row=1, column=0)
+
+        for text in ("Statistiques", "Sauvegarder les données", "Créer une sauvegarde"):
+            button = ctk.CTkButton(
+                actions,
+                text=text,
+                width=300,
+                height=64,
+                corner_radius=32,
+                fg_color="transparent",
+                border_width=1,
+                text_color=("gray10", "gray90"),
+                font=ctk.CTkFont(size=16),
+            )
+            button.pack(pady=28)
+
+
+class BibliothequeApp(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        self.title("Bibliothèque personnelle")
+        self.geometry("1050x740")
+        self.minsize(900, 650)
+
+        self.bindings = bibliotheque_py
+        self.nav_buttons: dict[str, ctk.CTkButton] = {}
+
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(2, weight=1)
+
+        header = ctk.CTkFrame(self, corner_radius=0, fg_color="transparent")
+        header.grid(row=0, column=0, sticky="ew", padx=24, pady=(18, 0))
+        header.grid_columnconfigure(0, weight=1)
+
+        self.page_title = ctk.CTkLabel(
+            header,
+            text="",
+            font=ctk.CTkFont(size=32, weight="bold"),
+        )
+        self.page_title.grid(row=0, column=0, pady=(0, 14))
+
+        separator = ctk.CTkFrame(self, height=1, corner_radius=0, fg_color=CARD_BORDER)
+        separator.grid(row=1, column=0, sticky="ew")
+
+        content = ctk.CTkFrame(self, fg_color="transparent")
+        content.grid(row=2, column=0, sticky="nsew", padx=24, pady=20)
+        content.grid_columnconfigure(0, weight=1)
+        content.grid_rowconfigure(0, weight=1)
+
+        self.pages = {
+            "Livres": BooksPage(content),
+            "Utilisateurs": UsersPage(content),
+            "Paramètres": SettingsPage(content),
+        }
+        for page in self.pages.values():
+            page.grid(row=0, column=0, sticky="nsew")
+
+        self.build_navigation()
+        self.show_page("Livres")
+
+    def build_navigation(self) -> None:
+        navigation = ctk.CTkFrame(self, corner_radius=0, fg_color="transparent")
+        navigation.grid(row=3, column=0, sticky="ew", padx=24, pady=(0, 18))
+
+        for column, page_name in enumerate(PAGES):
+            navigation.grid_columnconfigure(column, weight=1)
+            button = ctk.CTkButton(
+                navigation,
+                text=page_name,
+                width=160,
+                height=36,
+                fg_color="transparent",
+                border_width=1,
+                text_color=("gray10", "gray90"),
+                command=lambda name=page_name: self.show_page(name),
+            )
+            button.grid(row=0, column=column, pady=4)
+            self.nav_buttons[page_name] = button
+
+    def show_page(self, page_name: str) -> None:
+        if page_name not in self.pages:
+            raise ValueError(f"Page inconnue : {page_name}")
+
+        self.page_title.configure(text=PAGE_TITLES[page_name])
+        self.pages[page_name].tkraise()
+
+        for name, button in self.nav_buttons.items():
+            if name == page_name:
+                button.configure(
+                    fg_color=("gray75", "gray30"),
+                    border_width=0,
+                    text_color=("gray10", "gray95"),
+                )
+            else:
+                button.configure(
+                    fg_color="transparent",
+                    border_width=1,
+                    text_color=("gray10", "gray90"),
+                )
 
 
 def main() -> None:
     ctk.set_appearance_mode("system")
     ctk.set_default_color_theme("blue")
 
-    app = ctk.CTk()
-    app.title("Test CustomTkinter")
-    app.geometry("420x220")
-
-    label = ctk.CTkLabel(
-        app,
-        text="Bienvenue dans l'application de test CustomTkinter",
-        font=ctk.CTkFont(size=16),
-    )
-    label.pack(expand=True, padx=20, pady=20)
-
+    app = BibliothequeApp()
     app.mainloop()
 
 

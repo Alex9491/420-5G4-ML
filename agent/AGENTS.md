@@ -1,10 +1,11 @@
 # AGENTS.md
 
 This directory (`agent/`) is the C++ part of the Atelier ML repo. The other
-parts live alongside it, plus a GUI test app here:
+parts live alongside it, plus the GUI app here:
 - `../apprentissage/` — Python/sklearn notebooks (Pokemon win-rate regression).
 - `../analyse_image/` — Python/Keras notebooks (Fashion-MNIST CNN).
-- `gui/` (here) — standalone CustomTkinter window for UI testing.
+- `gui/` (here) — CustomTkinter library GUI built from `maquettes/`.
+- `maquettes/` (here) — UI wireframes for the GUI.
 - `chatsLogs/` (here) — session recaps, one Markdown file per session.
 - `agent/` (here) — C++17 library-management CLI + CMake (main deliverable).
 
@@ -58,13 +59,18 @@ Install dependencies from the repo root (`..`): `pip install -r ../requirements.
   3.12; `/usr/bin/python3` is 3.13 here and `.venv/bin/pip` fails). Do not rely
   on it; create a fresh venv with a compatible interpreter.
 
-## GUI test app (`gui/`)
+## GUI app (`gui/`)
 
-Small standalone CustomTkinter window, separate from the three main parts.
+CustomTkinter library interface, built from the wireframes in `maquettes/`.
 - Uses its own venv: `gui/.venv` (gitignored). Do not use the repo-root `.venv`,
   which is stale/non-portable.
+- Build `bibliotheque_py` first (see Python bindings); `app.py` adds `../build`
+  to `sys.path`, so no `PYTHONPATH` is needed.
 - Setup: `cd gui && /usr/bin/python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`
 - Run: `cd gui && .venv/bin/python app.py` (requires X11 / `DISPLAY`).
+- Current scope: skeleton with the main window, `Livres` / `Utilisateurs` /
+  `Paramètres` pages and bottom navigation. Business controls are inert; data
+  loading and actions are not wired yet.
 - Keep `customtkinter` out of the root `requirements.txt`.
 
 ## Python bindings (`bindings.cpp`)
@@ -72,7 +78,7 @@ Small standalone CustomTkinter window, separate from the three main parts.
 - Module `bibliotheque_py` exposes `Book`, `User`, and a `Library` facade with
   the 13 `displayMenu` actions.
 - `main.cpp` is never part of the module; the module links `bibliotheque_core`.
-- Build with system Python 3.13 (same minor as the future GUI venv):
+- Build with system Python 3.13 (same minor as the GUI venv):
   `cmake -S . -B build -DPython_EXECUTABLE=/usr/bin/python3 && cmake --build build -j`
 - Import from `agent/`:
   `PYTHONPATH=build /usr/bin/python3 -c "import bibliotheque_py"`.
