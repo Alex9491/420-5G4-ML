@@ -1,0 +1,60 @@
+# AGENTS.md
+
+This directory (`agent/`) is the C++ part of the Atelier ML repo. The other
+parts live alongside it:
+- `../apprentissage/` — Python/sklearn notebooks (Pokemon win-rate regression).
+- `../analyse_image/` — Python/Keras notebooks (Fashion-MNIST CNN).
+- `agent/` (here) — C++17 library-management CLI + CMake (main deliverable).
+
+No test suite, linter, formatter, or CI exists. Verify changes by building
+cleanly and running the affected app/notebook.
+
+## C++ app
+
+CMake globs `*.cpp`; re-run `cmake ..` after adding or removing source files.
+```
+mkdir -p build && cd build
+cmake ..
+make
+```
+Run with a data directory (it appends `books.txt` / `users.txt`):
+```
+# from agent/
+./build/bibliotheque -d data
+# from agent/build/
+./bibliotheque -d ../data
+```
+- `-d/--data-dir` is required for persistence. Without it the filenames are
+  empty, so nothing is loaded or saved.
+- Menu action 12 saves; quitting with `0` saves automatically. Other edits stay
+  in memory until then.
+- `Library` owns `Book`/`User` via `unique_ptr`; `FileManager` handles files.
+- Book lines are `title|author|isbn|1or0|borrowerId`; user lines are
+  `name|userId|isbn1,isbn2`. `|` cannot appear in fields.
+- User-facing strings and comments are French; keep them French.
+- `data/*.txt` are tracked fixtures: running the app and saving mutates them.
+
+## Python notebooks (siblings of this directory)
+
+Install dependencies from the repo root (`..`): `pip install -r ../requirements.txt`
+
+- Launch Jupyter with the working directory set to the notebook's folder.
+  All paths are relative (`datas/...`, `modele/...`):
+  `cd ../apprentissage && jupyter lab` or `cd ../analyse_image && jupyter lab`.
+- `../analyse_image/datas/` is gitignored and absent on a fresh clone; those
+  notebooks need the Fashion-MNIST files there first. `../apprentissage/datas/`
+  is tracked.
+- Running notebooks overwrites tracked artifacts:
+  `../apprentissage/datas/dataset.csv`,
+  `../apprentissage/modele/modele_pokemon.mod`,
+  `../analyse_image/modele/modele.json`,
+  and `../analyse_image/modele/modele.weights.h5`. Check diffs before committing.
+- The repo-root `.venv/` is not portable (built at `/home/alex/...` for Python
+  3.12; `/usr/bin/python3` is 3.13 here and `.venv/bin/pip` fails). Do not rely
+  on it; create a fresh venv with a compatible interpreter.
+
+## Conventions
+
+- Commit messages are French and prefixed `[FEAT]`, `[TACHE]`, `[REMISE]`, or
+  `[SAUVEGARDE]`.
+- `build/` and the repo-root `.venv/` are gitignored.
