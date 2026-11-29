@@ -4,7 +4,7 @@ This directory (`agent/`) is the C++ part of the Atelier ML repo. The other
 parts live alongside it, plus the GUI app here:
 - `../apprentissage/` — Python/sklearn notebooks (Pokemon win-rate regression).
 - `../analyse_image/` — Python/Keras notebooks (Fashion-MNIST CNN).
-- `gui/` (here) — CustomTkinter library GUI built from `maquettes/`.
+- `gui/` (here) — CustomTkinter library GUI built from `maquettes/`, using `bibliotheque_py`.
 - `maquettes/` (here) — UI wireframes for the GUI.
 - `chatsLogs/` (here) — session recaps, one Markdown file per session.
 - `agent/` (here) — C++17 library-management CLI + CMake (main deliverable).
@@ -68,9 +68,14 @@ CustomTkinter library interface, built from the wireframes in `maquettes/`.
   to `sys.path`, so no `PYTHONPATH` is needed.
 - Setup: `cd gui && /usr/bin/python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`
 - Run: `cd gui && .venv/bin/python app.py` (requires X11 / `DISPLAY`).
-- Current scope: skeleton with the main window, `Livres` / `Utilisateurs` /
-  `Paramètres` pages and bottom navigation. Business controls are inert; data
-  loading and actions are not wired yet.
+- Current scope: book management is functional — add/delete, search by
+  title/author, all/available lists, borrow/return. Data is loaded from
+  `../data` at startup; changes stay in memory until save is implemented.
+  `Utilisateurs` and `Paramètres` remain static/inert.
+- Search uses `Filtre : Titre` / `Filtre : Auteur`; press Enter to run the
+  active search. Filter icon: `gui/icon/filter.png`.
+- Borrowing asks for a user ID. Borrowed books show `Retourner` instead of
+  `Emprunter`; deleting a borrowed book is blocked.
 - Keep `customtkinter` out of the root `requirements.txt`.
 
 ## Python bindings (`bindings.cpp`)

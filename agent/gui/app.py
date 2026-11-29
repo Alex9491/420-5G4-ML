@@ -1,7 +1,7 @@
 import sys
 import warnings
 from pathlib import Path
-from tkinter import PhotoImage, messagebox
+from tkinter import PhotoImage, messagebox, simpledialog
 
 import customtkinter as ctk
 
@@ -263,14 +263,22 @@ class BooksPage(ctk.CTkFrame):
             )
             action_cell.grid(row=row, column=4, sticky="nsew", padx=(0, 1), pady=(0, 1))
 
-            borrow_button = ctk.CTkButton(
+            if book.is_available:
+                action_text = "Emprunter"
+                action_command = lambda selected=book: self.borrow_book(selected)
+            else:
+                action_text = "Retourner"
+                action_command = lambda selected=book: self.return_book(selected)
+
+            action_button = ctk.CTkButton(
                 action_cell,
-                text="Emprunter",
+                text=action_text,
                 height=24,
                 width=88,
                 font=ctk.CTkFont(size=11),
+                command=action_command,
             )
-            borrow_button.pack(pady=(5, 2))
+            action_button.pack(pady=(5, 2))
 
             delete_button = ctk.CTkButton(
                 action_cell,
@@ -354,6 +362,45 @@ class BooksPage(ctk.CTkFrame):
             self.refresh_books()
         else:
             self.set_feedback("Livre introuvable.", error=True)
+
+    def borrow_book(self, book) -> None:
+        user_id = simpledialog.askstring(
+            "Emprunter un livre",
+            f"ID de l'utilisateur pour « {book.title} » :",
+            parent=self,
+        )
+        if user_id is None:
+            return
+
+        user_id = user_id.strip()
+        if not user_id:
+            messagebox.showerror(
+                "Emprunt impossible",
+                "L'ID utilisateur est obligatoire.",
+                parent=self,
+            )
+            return
+
+        if not self.library.check_out_book(book.isbn, user_id):
+            messagebox.showerror(
+                "Emprunt impossible",
+                "Vérifiez que l'ID utilisateur existe et que le livre est disponible.",
+                parent=self,
+            )
+            return
+
+        self.refresh_books()
+
+    def return_book(self, book) -> None:
+        if self.library.return_book(book.isbn):
+            self.refresh_books()
+            return
+
+        messagebox.showerror(
+            "Retour impossible",
+            "Ce livre n'est pas emprunté ou est introuvable.",
+            parent=self,
+        )
 
 
 class UsersPage(ctk.CTkFrame):
