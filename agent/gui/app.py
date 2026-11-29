@@ -1,12 +1,14 @@
 import sys
+import warnings
 from pathlib import Path
-from tkinter import messagebox
+from tkinter import PhotoImage, messagebox
 
 import customtkinter as ctk
 
 BASE_DIR = Path(__file__).resolve().parent
 BUILD_DIR = BASE_DIR.parent / "build"
 DATA_DIR = BASE_DIR.parent / "data"
+ICON_DIR = BASE_DIR / "icon"
 
 if str(BUILD_DIR) not in sys.path:
     sys.path.insert(0, str(BUILD_DIR))
@@ -117,23 +119,37 @@ class BooksPage(ctk.CTkFrame):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(2, weight=1)
 
+        self.filter_mode = "title"
+
         toolbar = ctk.CTkFrame(self, fg_color="transparent")
         toolbar.grid(row=0, column=0, sticky="ew", pady=(0, 14))
         toolbar.grid_columnconfigure(0, weight=1)
 
-        search_entry = ctk.CTkEntry(toolbar, placeholder_text="Rechercher", height=40)
-        search_entry.grid(row=0, column=0, sticky="ew", padx=(0, 24))
-
-        filter_button = ctk.CTkButton(
+        self.search_entry = ctk.CTkEntry(
             toolbar,
-            text="Filtre (titre-auteur)",
-            width=180,
-            height=32,
-            fg_color="transparent",
-            border_width=1,
-            text_color=("gray10", "gray90"),
+            placeholder_text="Rechercher par titre",
+            height=40,
         )
-        filter_button.grid(row=0, column=1)
+        self.search_entry.grid(row=0, column=0, sticky="ew", padx=(0, 24))
+        self.search_entry.bind("<Return>", lambda event: self.search_books())
+        self.search_entry.bind("<KP_Enter>", lambda event: self.search_books())
+
+        self.filter_icon = PhotoImage(file=str(ICON_DIR / "filter.png"))
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message=".*Given image is not CTkImage.*")
+            self.filter_button = ctk.CTkButton(
+                toolbar,
+                text="Filtre : Titre",
+                width=180,
+                height=32,
+                fg_color="transparent",
+                border_width=1,
+                text_color=("gray10", "gray90"),
+                image=self.filter_icon,
+                compound="left",
+                command=self.toggle_filter_mode,
+            )
+        self.filter_button.grid(row=0, column=1)
 
         actions = ctk.CTkFrame(self, fg_color="transparent")
         actions.grid(row=1, column=0, sticky="w", pady=(0, 16))
@@ -203,18 +219,23 @@ class BooksPage(ctk.CTkFrame):
 
         self.refresh_books()
 
-    def refresh_books(self) -> None:
+    def refresh_books(
+        self,
+        books=None,
+        empty_message: str = "Aucun livre dans la bibliothèque.",
+    ) -> None:
         for child in self.books_table.winfo_children():
             child.destroy()
 
         for column, text in enumerate(("Titre", "Auteur", "ISBN", "Statut", "Action")):
             make_cell(self.books_table, text, 0, column, header=True)
 
-        books = self.library.get_all_books()
+        if books is None:
+            books = self.library.get_all_books()
         if not books:
             empty_label = ctk.CTkLabel(
                 self.books_table,
-                text="Aucun livre dans la bibliothèque.",
+                text=empty_message,
                 text_color=MUTED_TEXT,
             )
             empty_label.grid(row=1, column=0, columnspan=5, sticky="ew", padx=8, pady=24)
@@ -261,6 +282,28 @@ class BooksPage(ctk.CTkFrame):
                 command=lambda selected=book: self.delete_book(selected),
             )
             delete_button.pack(pady=(0, 5))
+
+    def toggle_filter_mode(self) -> None:
+        self.filter_mode = "author" if self.filter_mode == "title" else "title"
+        mode_label = "Titre" if self.filter_mode == "title" else "Auteur"
+        self.filter_button.configure(text=f"Filtre : {mode_label}")
+        self.search_entry.configure(
+            placeholder_text=f"Rechercher par {mode_label.lower()}",
+        )
+        self.search_books()
+
+    def search_books(self) -> None:
+        query = self.search_entry.get().strip()
+        if not query:
+            self.refresh_books()
+            return
+
+        if self.filter_mode == "title":
+            books = self.library.search_books_by_title(query)
+        else:
+            books = self.library.search_books_by_author(query)
+
+        self.refresh_books(books, empty_message="Aucun livre trouvé.")
 
     def set_feedback(self, message: str, error: bool = False) -> None:
         color = ("#b00020", "#ff6b6b") if error else ("#1f7a1f", "#6fcf6f")
