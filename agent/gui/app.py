@@ -162,6 +162,7 @@ class BooksPage(ctk.CTkFrame):
             fg_color="transparent",
             border_width=1,
             text_color=("gray10", "gray90"),
+            command=self.show_all_books,
         )
         all_books_button.pack(side="left", padx=(0, 20))
 
@@ -173,6 +174,7 @@ class BooksPage(ctk.CTkFrame):
             fg_color="transparent",
             border_width=1,
             text_color=("gray10", "gray90"),
+            command=self.show_available_books,
         )
         available_books_button.pack(side="left")
 
@@ -282,6 +284,15 @@ class BooksPage(ctk.CTkFrame):
                 command=lambda selected=book: self.delete_book(selected),
             )
             delete_button.pack(pady=(0, 5))
+
+    def show_all_books(self) -> None:
+        self.refresh_books(self.library.get_all_books())
+
+    def show_available_books(self) -> None:
+        self.refresh_books(
+            self.library.get_available_books(),
+            empty_message="Aucun livre disponible.",
+        )
 
     def toggle_filter_mode(self) -> None:
         self.filter_mode = "author" if self.filter_mode == "title" else "title"
