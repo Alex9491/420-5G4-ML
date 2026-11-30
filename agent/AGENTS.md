@@ -71,8 +71,7 @@ CustomTkinter library interface, built from the wireframes in `maquettes/`.
 - Current scope: book and user management are functional — books support
   add/delete, search by title/author, all/available lists, borrow/return; users
   support add and list with borrowed counts/ISBNs. Data is loaded from `../data`
-  at startup; changes stay in memory until save is implemented. `Paramètres`
-  remains static/inert.
+  at startup; changes stay in memory until saved.
 - Search uses `Filtre : Titre` / `Filtre : Auteur`; press Enter to run the
   active search. Filter icon: `gui/icon/filter.png`.
 - Borrowing asks for a user ID. Borrowed books show `Retourner` instead of
@@ -80,6 +79,9 @@ CustomTkinter library interface, built from the wireframes in `maquettes/`.
 - Users: `Afficher tous les utilisateurs` calls `get_all_users()` and refreshes
   when the tab opens; the add form calls `add_user(name, user_id)` and rejects
   empty or duplicate IDs.
+- `Paramètres` shows a `statistics()` summary refreshed when the tab opens or
+  via `Statistiques`. `Sauvegarder` calls `save_data()`; `Créer une sauvegarde`
+  calls `save_data()`, replaces `*.txt.backup`, then calls `create_backup()`.
 - Keep `customtkinter` out of the root `requirements.txt`.
 
 ## Python bindings (`bindings.cpp`)

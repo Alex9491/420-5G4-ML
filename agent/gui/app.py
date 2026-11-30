@@ -522,8 +522,9 @@ class UsersPage(ctk.CTkFrame):
 
 
 class SettingsPage(ctk.CTkFrame):
-    def __init__(self, master):
+    def __init__(self, master, library):
         super().__init__(master, fg_color="transparent")
+        self.library = library
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
 
@@ -535,10 +536,18 @@ class SettingsPage(ctk.CTkFrame):
         )
         title.grid(row=0, column=0, sticky="w")
 
-        actions = ctk.CTkFrame(self, fg_color="transparent")
-        actions.grid(row=1, column=0)
+        content = ctk.CTkFrame(self, fg_color="transparent")
+        content.grid(row=1, column=0)
+        content.grid_columnconfigure(0, minsize=640)
 
-        for text in ("Statistiques", "Sauvegarder les données", "Créer une sauvegarde"):
+        actions = ctk.CTkFrame(content, fg_color="transparent")
+        actions.grid(row=0, column=0, pady=(0, 12))
+
+        for text, command in (
+            ("Statistiques", self.show_statistics),
+            ("Sauvegarder les données", self.save_data),
+            ("Créer une sauvegarde", self.create_backup),
+        ):
             button = ctk.CTkButton(
                 actions,
                 text=text,
@@ -549,8 +558,110 @@ class SettingsPage(ctk.CTkFrame):
                 border_width=1,
                 text_color=("gray10", "gray90"),
                 font=ctk.CTkFont(size=16),
+                command=command,
             )
-            button.pack(pady=28)
+            button.pack(pady=12)
+
+        stats_card = make_card(content)
+        stats_card.grid(row=1, column=0, sticky="ew")
+        for column in range(4):
+            stats_card.grid_columnconfigure(column, weight=1)
+
+        stats_title = ctk.CTkLabel(
+            stats_card,
+            text="Aperçu de la bibliothèque",
+            font=ctk.CTkFont(size=16, weight="bold"),
+        )
+        stats_title.grid(
+            row=0,
+            column=0,
+            columnspan=4,
+            sticky="ew",
+            padx=16,
+            pady=(14, 6),
+        )
+
+        self.stat_values: dict[str, ctk.CTkLabel] = {}
+        for column, (key, caption) in enumerate(
+            (
+                ("total_books", "Livres"),
+                ("available_books", "Disponibles"),
+                ("checked_out_books", "Empruntés"),
+                ("total_users", "Utilisateurs"),
+            )
+        ):
+            value_label = ctk.CTkLabel(
+                stats_card,
+                text="0",
+                font=ctk.CTkFont(size=28, weight="bold"),
+            )
+            value_label.grid(row=1, column=column, sticky="ew", pady=(0, 2))
+            caption_label = ctk.CTkLabel(
+                stats_card,
+                text=caption,
+                text_color=MUTED_TEXT,
+            )
+            caption_label.grid(row=2, column=column, sticky="ew", pady=(0, 14))
+            self.stat_values[key] = value_label
+
+        self.feedback_label = ctk.CTkLabel(content, text="", wraplength=600)
+        self.feedback_label.grid(row=2, column=0, sticky="ew", pady=(10, 0))
+
+        self.refresh_statistics()
+
+    def refresh_statistics(self) -> bool:
+        try:
+            stats = self.library.statistics()
+        except Exception as exc:
+            self.set_feedback(f"Erreur : {exc}", error=True)
+            return False
+
+        for key, value_label in self.stat_values.items():
+            value_label.configure(text=str(stats[key]))
+        return True
+
+    def show_statistics(self) -> None:
+        if self.refresh_statistics():
+            self.set_feedback("Statistiques actualisées.")
+
+    def save_data(self) -> None:
+        try:
+            saved = self.library.save_data()
+        except Exception as exc:
+            self.set_feedback(f"Erreur : {exc}", error=True)
+            return
+
+        if saved:
+            self.set_feedback("Données sauvegardées.")
+        else:
+            self.set_feedback("Échec de la sauvegarde des données.", error=True)
+
+    def create_backup(self) -> None:
+        try:
+            if not self.library.save_data():
+                self.set_feedback(
+                    "Échec de la sauvegarde des données avant la copie.",
+                    error=True,
+                )
+                return
+
+            data_dir = Path(self.library.data_dir)
+            for filename in ("books.txt.backup", "users.txt.backup"):
+                (data_dir / filename).unlink(missing_ok=True)
+
+            created = self.library.create_backup()
+        except Exception as exc:
+            self.set_feedback(f"Erreur : {exc}", error=True)
+            return
+
+        if created:
+            self.set_feedback("Sauvegarde créée.")
+        else:
+            self.set_feedback("Échec de la création de la sauvegarde.", error=True)
+
+    def set_feedback(self, message: str, error: bool = False) -> None:
+        color = ("#b00020", "#ff6b6b") if error else ("#1f7a1f", "#6fcf6f")
+        self.feedback_label.configure(text=message, text_color=color)
 
 
 class BibliothequeApp(ctk.CTk):
@@ -589,7 +700,7 @@ class BibliothequeApp(ctk.CTk):
         self.pages = {
             "Livres": BooksPage(content, self.library),
             "Utilisateurs": UsersPage(content, self.library),
-            "Paramètres": SettingsPage(content),
+            "Paramètres": SettingsPage(content, self.library),
         }
         for page in self.pages.values():
             page.grid(row=0, column=0, sticky="nsew")
@@ -623,6 +734,8 @@ class BibliothequeApp(ctk.CTk):
         self.page_title.configure(text=PAGE_TITLES[page_name])
         if page_name == "Utilisateurs":
             self.pages[page_name].refresh_users()
+        elif page_name == "Paramètres":
+            self.pages[page_name].refresh_statistics()
         self.pages[page_name].tkraise()
 
         for name, button in self.nav_buttons.items():
