@@ -30,15 +30,6 @@ PAGE_TITLES = {
     "Paramètres": "Bibliothèque Paramètres",
 }
 
-SAMPLE_USERS = (
-    ("Nom Personne", "USR001", "0", "9583759454"),
-    ("Nom Personne", "USR002", "0", "X"),
-    ("Nom Personne", "USR003", "1", "X"),
-    ("Nom Personne", "USR004", "1", "X"),
-    ("Nom Personne", "USR005", "1", "X"),
-    ("Nom Personne", "USR006", "1", "X"),
-)
-
 CARD_BORDER = ("gray70", "gray30")
 CELL_BG = ("gray98", "gray17")
 HEADER_BG = ("gray90", "gray22")
@@ -404,8 +395,9 @@ class BooksPage(ctk.CTkFrame):
 
 
 class UsersPage(ctk.CTkFrame):
-    def __init__(self, master):
+    def __init__(self, master, library):
         super().__init__(master, fg_color="transparent")
+        self.library = library
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
 
@@ -429,6 +421,7 @@ class UsersPage(ctk.CTkFrame):
             fg_color="transparent",
             border_width=1,
             text_color=("gray10", "gray90"),
+            command=self.show_all_users,
         )
         show_all_button.grid(row=0, column=1)
 
@@ -450,22 +443,82 @@ class UsersPage(ctk.CTkFrame):
         )
         table_title.grid(row=0, column=0, sticky="ew", padx=12, pady=12)
 
-        table = ctk.CTkScrollableFrame(table_card, fg_color="transparent", corner_radius=0)
-        table.grid(row=1, column=0, sticky="nsew", padx=8, pady=(0, 8))
-        table.grid_columnconfigure(0, weight=2)
-        table.grid_columnconfigure(1, weight=1)
-        table.grid_columnconfigure(2, weight=2)
-        table.grid_columnconfigure(3, weight=2)
+        self.users_table = ctk.CTkScrollableFrame(
+            table_card,
+            fg_color="transparent",
+            corner_radius=0,
+        )
+        self.users_table.grid(row=1, column=0, sticky="nsew", padx=8, pady=(0, 8))
+        self.users_table.grid_columnconfigure(0, weight=2)
+        self.users_table.grid_columnconfigure(1, weight=1)
+        self.users_table.grid_columnconfigure(2, weight=2)
+        self.users_table.grid_columnconfigure(3, weight=2)
+
+        form, self.entries, add_button = build_add_form(
+            body,
+            "Ajouter utilisateur",
+            ("Nom", "ID"),
+        )
+        form.grid(row=0, column=1, sticky="nsew")
+        add_button.configure(command=self.add_user)
+
+        self.feedback_label = ctk.CTkLabel(form, text="", wraplength=240)
+        self.feedback_label.grid(row=8, column=0, sticky="ew", padx=16, pady=(0, 16))
+
+        self.refresh_users()
+
+    def refresh_users(
+        self,
+        users=None,
+        empty_message: str = "Aucun utilisateur dans la bibliothèque.",
+    ) -> None:
+        for child in self.users_table.winfo_children():
+            child.destroy()
 
         for column, text in enumerate(("Nom", "Id", "Livres empruntés", "ISBNs")):
-            make_cell(table, text, 0, column, header=True)
+            make_cell(self.users_table, text, 0, column, header=True)
 
-        for row, values in enumerate(SAMPLE_USERS, start=1):
-            for column, value in enumerate(values):
-                make_cell(table, value, row, column)
+        if users is None:
+            users = self.library.get_all_users()
+        if not users:
+            empty_label = ctk.CTkLabel(
+                self.users_table,
+                text=empty_message,
+                text_color=MUTED_TEXT,
+            )
+            empty_label.grid(row=1, column=0, columnspan=4, sticky="ew", padx=8, pady=24)
+            return
 
-        form, _, _ = build_add_form(body, "Ajouter utilisateur", ("Nom", "ID"))
-        form.grid(row=0, column=1, sticky="nsew")
+        for row, user in enumerate(users, start=1):
+            isbns = ", ".join(user.borrowed_books) if user.borrowed_books else "—"
+            make_cell(self.users_table, user.name, row, 0)
+            make_cell(self.users_table, user.user_id, row, 1)
+            make_cell(self.users_table, str(user.number_of_borrowed_books), row, 2)
+            make_cell(self.users_table, isbns, row, 3)
+
+    def show_all_users(self) -> None:
+        self.refresh_users()
+
+    def set_feedback(self, message: str, error: bool = False) -> None:
+        color = ("#b00020", "#ff6b6b") if error else ("#1f7a1f", "#6fcf6f")
+        self.feedback_label.configure(text=message, text_color=color)
+
+    def add_user(self) -> None:
+        name = self.entries["Nom"].get().strip()
+        user_id = self.entries["ID"].get().strip()
+
+        if not name or not user_id:
+            self.set_feedback("Tous les champs sont obligatoires.", error=True)
+            return
+
+        if not self.library.add_user(name, user_id):
+            self.set_feedback("Un utilisateur avec cet ID existe déjà.", error=True)
+            return
+
+        for entry in self.entries.values():
+            entry.delete(0, "end")
+        self.set_feedback("Utilisateur ajouté.")
+        self.refresh_users()
 
 
 class SettingsPage(ctk.CTkFrame):
@@ -535,7 +588,7 @@ class BibliothequeApp(ctk.CTk):
 
         self.pages = {
             "Livres": BooksPage(content, self.library),
-            "Utilisateurs": UsersPage(content),
+            "Utilisateurs": UsersPage(content, self.library),
             "Paramètres": SettingsPage(content),
         }
         for page in self.pages.values():
@@ -568,6 +621,8 @@ class BibliothequeApp(ctk.CTk):
             raise ValueError(f"Page inconnue : {page_name}")
 
         self.page_title.configure(text=PAGE_TITLES[page_name])
+        if page_name == "Utilisateurs":
+            self.pages[page_name].refresh_users()
         self.pages[page_name].tkraise()
 
         for name, button in self.nav_buttons.items():

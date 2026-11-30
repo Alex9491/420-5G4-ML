@@ -68,14 +68,18 @@ CustomTkinter library interface, built from the wireframes in `maquettes/`.
   to `sys.path`, so no `PYTHONPATH` is needed.
 - Setup: `cd gui && /usr/bin/python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`
 - Run: `cd gui && .venv/bin/python app.py` (requires X11 / `DISPLAY`).
-- Current scope: book management is functional — add/delete, search by
-  title/author, all/available lists, borrow/return. Data is loaded from
-  `../data` at startup; changes stay in memory until save is implemented.
-  `Utilisateurs` and `Paramètres` remain static/inert.
+- Current scope: book and user management are functional — books support
+  add/delete, search by title/author, all/available lists, borrow/return; users
+  support add and list with borrowed counts/ISBNs. Data is loaded from `../data`
+  at startup; changes stay in memory until save is implemented. `Paramètres`
+  remains static/inert.
 - Search uses `Filtre : Titre` / `Filtre : Auteur`; press Enter to run the
   active search. Filter icon: `gui/icon/filter.png`.
 - Borrowing asks for a user ID. Borrowed books show `Retourner` instead of
   `Emprunter`; deleting a borrowed book is blocked.
+- Users: `Afficher tous les utilisateurs` calls `get_all_users()` and refreshes
+  when the tab opens; the add form calls `add_user(name, user_id)` and rejects
+  empty or duplicate IDs.
 - Keep `customtkinter` out of the root `requirements.txt`.
 
 ## Python bindings (`bindings.cpp`)
